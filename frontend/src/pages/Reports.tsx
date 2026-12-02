@@ -211,6 +211,17 @@ export default function Reports() {
   // ==========================================
   // TAMBAHKAN 3 FUNGSI INI DI SINI
   // ==========================================
+  const filteredTotals = filteredReservations.reduce(
+    (acc, res) => {
+      const hargaKotor = parseFloat(res.total_harga_kunjungan) || 0;
+      const komisiTerapis = parseFloat(res.total_komisi_kunjungan) || 0;
+      acc.gross += hargaKotor;
+      acc.net += hargaKotor - komisiTerapis;
+      return acc;
+    },
+    { gross: 0, net: 0 }
+  );
+
   const prepareExportData = () => {
     return filteredReservations.map((res) => {
       const hargaKotor = parseFloat(res.total_harga_kunjungan) || 0;
@@ -705,12 +716,28 @@ export default function Reports() {
                     })
                   ) : (
                     <tr>
-                      <td colSpan={7} className="p-8 text-center text-on-surface-variant font-bold text-sm">
+                      <td colSpan={8} className="p-8 text-center text-on-surface-variant font-bold text-sm">
                         Tidak ada data reservasi yang cocok dengan filter pencarian.
                       </td>
                     </tr>
                   )}
                 </tbody>
+                {filteredReservations.length > 0 && (
+                  <tfoot>
+                    <tr className="bg-surface-container-low border-t-2 border-surface-container-high">
+                      <td colSpan={5} className="p-4 text-xs font-extrabold text-on-surface uppercase tracking-wider whitespace-nowrap">
+                        Total ({filteredReservations.length} Transaksi)
+                      </td>
+                      <td className="p-4 text-right font-black text-base text-primary-container whitespace-nowrap">
+                        {formatRupiah(filteredTotals.gross)}
+                      </td>
+                      <td className="p-4 text-right font-black text-base text-emerald-600 whitespace-nowrap">
+                        {formatRupiah(filteredTotals.net)}
+                      </td>
+                      <td className="p-4" />
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           </motion.div>
