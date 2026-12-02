@@ -537,7 +537,7 @@ export default function TherapistReport() {
                         <div className="text-left sm:text-right">
                           <p className="text-xs text-on-surface-variant font-bold">Total Komisi Terkumpul</p>
                           <p className="text-xl font-black text-secondary mt-1">
-                            {formatRupiah(t.total_komisi)}
+                            {formatRupiah(totalBersih)}
                           </p>
                         </div>
                         <button className="flex items-center justify-center p-2.5 bg-secondary-container text-on-secondary-container rounded-xl group-hover:bg-secondary group-hover:text-on-secondary transition-all">
