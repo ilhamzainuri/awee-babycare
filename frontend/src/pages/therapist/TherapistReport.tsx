@@ -218,6 +218,15 @@ export default function TherapistReport() {
     return matchSearch && matchStatus && matchPayment;
   });
 
+  const filteredTotals = filteredReservations.reduce(
+    (acc, res) => {
+      acc.gross += parseFloat(res.total_harga_kunjungan) || 0;
+      acc.commission += parseFloat(res.total_komisi_kunjungan) || 0;
+      return acc;
+    },
+    { gross: 0, commission: 0 }
+  );
+
   const prepareExportData = () => {
       return filteredReservations.map((res) => {
         const hargaKotor = parseFloat(res.total_harga_kunjungan) || 0;
@@ -537,7 +546,7 @@ export default function TherapistReport() {
                         <div className="text-left sm:text-right">
                           <p className="text-xs text-on-surface-variant font-bold">Total Komisi Terkumpul</p>
                           <p className="text-xl font-black text-secondary mt-1">
-                            {formatRupiah(t.total_komisi)}
+                            {formatRupiah(totalBersih)}
                           </p>
                         </div>
                         <button className="flex items-center justify-center p-2.5 bg-secondary-container text-on-secondary-container rounded-xl group-hover:bg-secondary group-hover:text-on-secondary transition-all">
@@ -703,6 +712,22 @@ export default function TherapistReport() {
                     </tr>
                   )}
                 </tbody>
+                {filteredReservations.length > 0 && (
+                  <tfoot>
+                    <tr className="bg-surface-container-low border-t-2 border-surface-container-high">
+                      <td colSpan={4} className="p-4 text-xs font-extrabold text-on-surface uppercase tracking-wider whitespace-nowrap">
+                        Total ({filteredReservations.length} Transaksi)
+                      </td>
+                      <td className="p-4 text-right font-black text-base text-primary-container whitespace-nowrap">
+                        {formatRupiah(filteredTotals.gross)}
+                      </td>
+                      <td className="p-4 text-right font-black text-base text-emerald-600 whitespace-nowrap">
+                        {formatRupiah(filteredTotals.commission)}
+                      </td>
+                      <td className="p-4" />
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           </motion.div>

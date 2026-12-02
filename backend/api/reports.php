@@ -138,7 +138,7 @@ try {
     // 2. Kueri A: Hitung Total Omzet, Komisi, dan GRAND TOTAL BERSIH Langsung via SQL
     $stmtRev = $conn->prepare("
         SELECT 
-            COALESCE(SUM(CASE WHEN a.status_jadwal != 'Dibatalkan' THEN a.total_harga_kunjungan ELSE 0 END), 0) AS total_kotor,
+            COALESCE(SUM(CASE WHEN a.status_jadwal = 'Selesai' THEN a.total_harga_kunjungan ELSE 0 END), 0) AS total_kotor,
             COALESCE(SUM(CASE WHEN a.status_jadwal != 'Dibatalkan' THEN a.total_komisi_kunjungan ELSE 0 END), 0) AS total_komisi,
             COALESCE(SUM(CASE 
                 WHEN a.status_jadwal != 'Dibatalkan' AND a.status_pembayaran = 'Verified' 
