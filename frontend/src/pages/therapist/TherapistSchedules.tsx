@@ -446,7 +446,7 @@ export default function AllSchedulesPage() {
                   <p className="text-sm font-bold text-on-surface bg-surface-container-low p-3 rounded-xl border border-surface-container">
                     {selectedDetail.address}
                   </p>
-                  {selectedDetail.jenis_layanan?.toLowerCase().includes('outlet') && selectedDetail.raw_address && (
+                  {selectedDetail.jenis_layanan?.toLowerCase().includes('outlet') && selectedDetail.raw_address && selectedDetail.raw_address !== '-' && (
                     <p className="text-[11px] text-on-surface-variant mt-1.5 italic">
                       * Alamat domisili pasien: {selectedDetail.raw_address}
                     </p>

@@ -75,6 +75,13 @@ export default function Reservation() {
     return 'other';
   };
 
+  const selectedTypes = treatments
+    .map(t => getCategoryType(t.kategori_id))
+    .filter((t): t is 'outlet' | 'homecare' => t === 'outlet' || t === 'homecare');
+  const activeServiceType: 'outlet' | 'homecare' | null =
+    selectedTypes.length > 0 ? selectedTypes[0] : null;
+  const isOutletService = activeServiceType === 'outlet';
+
   // Treatment Handlers
   const addTreatment = () => setTreatments([...treatments, { id: Date.now(), kategori_id: '', id_service: '' }]);
   const removeTreatment = (id: number) => {
@@ -168,6 +175,18 @@ export default function Reservation() {
       return;
     }
 
+    const trimmedAddress = formData.alamat_lengkap.trim();
+    const trimmedShareloc = formData.link_shareloc.trim();
+
+    if (!isOutletService && (!trimmedAddress || trimmedAddress === '-')) {
+      setMessage({
+        type: 'error',
+        text: 'Mohon isi Alamat Lengkap untuk layanan Homecare.'
+      });
+      setIsLoading(false);
+      return;
+    }
+
     // Ubah format HTML datetime-local (T) menjadi format MySQL (Spasi)
     const formattedDate = formData.waktu_reservasi.replace('T', ' ') + ':00';
 
@@ -183,7 +202,14 @@ export default function Reservation() {
       }
     }
 
-    const payload = { ...formData, waktu_reservasi: formattedDate, treatments, user_id: userId };
+    const payload = {
+      ...formData,
+      alamat_lengkap: isOutletService ? (trimmedAddress || '-') : trimmedAddress,
+      link_shareloc: isOutletService ? trimmedShareloc : trimmedShareloc,
+      waktu_reservasi: formattedDate,
+      treatments,
+      user_id: userId
+    };
 
     try {
       const baseUrl = import.meta.env.VITE_API_BASE_URL || FALLBACK_BASE_URL;
@@ -273,21 +299,14 @@ export default function Reservation() {
                 <p className="text-xs text-on-surface-variant font-medium">Reservasi hanya dapat memilih 1 tipe lokasi layanan (Outlet saja atau Homecare saja).</p>
               </div>
             </div>
-            {(() => {
-              const types = treatments.map(t => getCategoryType(t.kategori_id)).filter(t => t === 'outlet' || t === 'homecare');
-              if (types.length > 0) {
-                const activeType = types[0];
-                return (
-                  <span className={cn(
-                    "text-xs font-black px-3 py-1 rounded-full border uppercase tracking-wider hidden sm:inline-block",
-                    activeType === 'outlet' ? "bg-blue-500/10 text-blue-600 border-blue-500/20" : "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-                  )}>
-                    Tipe: {activeType === 'outlet' ? 'Outlet' : 'Homecare'}
-                  </span>
-                );
-              }
-              return null;
-            })()}
+            {activeServiceType && (
+              <span className={cn(
+                "text-xs font-black px-3 py-1 rounded-full border uppercase tracking-wider hidden sm:inline-block",
+                activeServiceType === 'outlet' ? "bg-blue-500/10 text-blue-600 border-blue-500/20" : "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+              )}>
+                Tipe: {activeServiceType === 'outlet' ? 'Outlet' : 'Homecare'}
+              </span>
+            )}
           </div>
 
           <div className="space-y-6">
@@ -380,14 +399,35 @@ export default function Reservation() {
                   <input required name="no_hp_ortu" value={formData.no_hp_ortu} onChange={handleInputChange} type="tel" inputMode="numeric" pattern="[0-9]*" placeholder="08..." className="w-full px-5 py-4 bg-surface-container border border-surface-container-highest rounded-2xl text-base font-medium focus:ring-2 focus:ring-primary-container outline-none" />
                </div>
                <div className="flex-1 space-y-2">
-                  <label className="text-[10px] font-bold text-on-surface-variant uppercase px-1 flex items-center gap-1"><MapPin className="w-3 h-3" /> Shareloc Link</label>
-                  <input name="link_shareloc" value={formData.link_shareloc} onChange={handleInputChange} type="url" placeholder="Google Maps URL" className="w-full px-5 py-4 bg-surface-container border border-surface-container-highest rounded-2xl text-base font-medium focus:ring-2 focus:ring-primary-container outline-none" />
+                  <label className="text-[10px] font-bold text-on-surface-variant uppercase px-1 flex items-center gap-1 flex-wrap">
+                    <MapPin className="w-3 h-3" /> Shareloc Link
+                    {isOutletService && <span className="text-blue-600 normal-case font-semibold">(Opsional, kosongkan atau isi '-')</span>}
+                  </label>
+                  <input
+                    name="link_shareloc"
+                    value={formData.link_shareloc}
+                    onChange={handleInputChange}
+                    type={isOutletService ? 'text' : 'url'}
+                    placeholder={isOutletService ? "Opsional (kosongkan atau isi '-' untuk Outlet)" : "Google Maps URL"}
+                    className="w-full px-5 py-4 bg-surface-container border border-surface-container-highest rounded-2xl text-base font-medium focus:ring-2 focus:ring-primary-container outline-none"
+                  />
                </div>
             </div>
 
             <div className="space-y-2 md:col-span-2">
-              <label className="text-[10px] font-bold text-on-surface-variant uppercase px-1">Alamat Lengkap</label>
-              <textarea required name="alamat_lengkap" value={formData.alamat_lengkap} onChange={handleInputChange} placeholder="Detail alamat..." rows={3} className="w-full px-5 py-4 bg-surface-container border border-surface-container-highest rounded-2xl text-base font-medium focus:ring-2 focus:ring-primary-container outline-none resize-none" />
+              <label className="text-[10px] font-bold text-on-surface-variant uppercase px-1 flex items-center gap-1 flex-wrap">
+                Alamat Lengkap
+                {isOutletService && <span className="text-blue-600 normal-case font-semibold">(Opsional untuk Outlet/Klinik, kosongkan atau isi '-')</span>}
+              </label>
+              <textarea
+                required={!isOutletService}
+                name="alamat_lengkap"
+                value={formData.alamat_lengkap}
+                onChange={handleInputChange}
+                placeholder={isOutletService ? "Opsional (kosongkan atau isi '-' untuk layanan di Outlet/Klinik)..." : "Detail alamat..."}
+                rows={3}
+                className="w-full px-5 py-4 bg-surface-container border border-surface-container-highest rounded-2xl text-base font-medium focus:ring-2 focus:ring-primary-container outline-none resize-none"
+              />
             </div>
             
             <div className="space-y-2 md:col-span-2">
