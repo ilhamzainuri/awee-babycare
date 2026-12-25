@@ -948,7 +948,7 @@ export default function AdminSchedules() {
                               </a>
                             )}
                           </div>
-                          {selectedSchedule.jenis_layanan?.toLowerCase().includes('outlet') && selectedSchedule.alamat_lengkap && (
+                          {selectedSchedule.jenis_layanan?.toLowerCase().includes('outlet') && selectedSchedule.alamat_lengkap && selectedSchedule.alamat_lengkap !== '-' && (
                             <p className="text-[11px] text-on-surface-variant mt-1.5 italic">
                               * Alamat domisili pasien: {selectedSchedule.alamat_lengkap}
                             </p>

@@ -228,34 +228,49 @@ export default function TherapistReport() {
   );
 
   const prepareExportData = () => {
-      return filteredReservations.map((res) => {
-        const hargaKotor = parseFloat(res.total_harga_kunjungan) || 0;
-        const komisiTerapis = parseFloat(res.total_komisi_kunjungan) || 0;
-        const totalBersih = hargaKotor - komisiTerapis;
-  
-        const tgl = new Date(res.waktu_reservasi).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-        const jam = new Date(res.waktu_reservasi).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-  
-        return {
-          "ID Transaksi": `TRX-${res.trx_id}`,
-          "Waktu": `${tgl} ${jam}`,
-          "Nama Pasien": res.nama_pasien,
-          "Nama Terapis": res.nama_terapis,
-          "Metode Bayar": getPaymentMethod(res),
-          "Status Pembayaran": res.status_pembayaran,
-          "Status Pelaksanaan": res.status_jadwal,
-          "Total Kotor (Rp)": hargaKotor,
-          "Total Bersih (Rp)": totalBersih,
-        };
+    const rows: Record<string, string | number>[] = filteredReservations.map((res) => {
+      const hargaKotor = parseFloat(res.total_harga_kunjungan) || 0;
+      const komisiTerapis = parseFloat(res.total_komisi_kunjungan) || 0;
+
+      const tgl = new Date(res.waktu_reservasi).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+      const jam = new Date(res.waktu_reservasi).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+      return {
+        "ID Transaksi": `TRX-${res.trx_id}`,
+        "Waktu": `${tgl} ${jam}`,
+        "Nama Pasien": res.nama_pasien,
+        "Nama Terapis": res.nama_terapis,
+        "Metode Bayar": getPaymentMethod(res),
+        "Status Pembayaran": res.status_pembayaran,
+        "Status Pelaksanaan": res.status_jadwal,
+        "Total Kotor (Rp)": hargaKotor,
+        "Komisi Didapat (Rp)": komisiTerapis,
+      };
+    });
+
+    if (rows.length > 0) {
+      rows.push({
+        "ID Transaksi": `TOTAL (${rows.length} Transaksi)`,
+        "Waktu": "",
+        "Nama Pasien": "",
+        "Nama Terapis": "",
+        "Metode Bayar": "",
+        "Status Pembayaran": "",
+        "Status Pelaksanaan": "",
+        "Total Kotor (Rp)": filteredTotals.gross,
+        "Komisi Didapat (Rp)": filteredTotals.commission,
       });
-    };
-  
-    const handleExportExcel = async () => {
+    }
+
+    return rows;
+  };
+
+  const handleExportExcel = async () => {
     const data = prepareExportData();
-    
+
     // Definisikan header, key data, dan lebar kolom (dalam karakter)
     const excelColumns = [
-      { header: 'ID Transaksi', key: 'ID Transaksi', width: 20 },
+      { header: 'ID Transaksi', key: 'ID Transaksi', width: 22 },
       { header: 'Waktu', key: 'Waktu', width: 22 },
       { header: 'Nama Pasien', key: 'Nama Pasien', width: 25 },
       { header: 'Nama Terapis', key: 'Nama Terapis', width: 25 },
@@ -263,39 +278,39 @@ export default function TherapistReport() {
       { header: 'Status Pembayaran', key: 'Status Pembayaran', width: 20 },
       { header: 'Status Pelaksanaan', key: 'Status Pelaksanaan', width: 20 },
       { header: 'Total Kotor', key: 'Total Kotor (Rp)', width: 20, isCurrency: true },
-      { header: 'Total Bersih', key: 'Total Bersih (Rp)', width: 20, isCurrency: true },
+      { header: 'Komisi Didapat', key: 'Komisi Didapat (Rp)', width: 22, isCurrency: true },
     ];
 
     await exportToExcel({
       data,
-      fileName: `Laporan_Klinik_${activeFilter}_${new Date().toISOString().split('T')[0]}`,
-      sheetName: 'Data Transaksi',
+      fileName: `Laporan_Komisi_Terapis_${activeFilter}_${new Date().toISOString().split('T')[0]}`,
+      sheetName: 'Data Komisi & Transaksi',
       columns: excelColumns
     });
   };
-  
-    const handleExportPDF = () => {
-      const data = prepareExportData();
-  
-      const pdfColumns = [
-        { header: 'ID Transaksi', dataKey: 'ID Transaksi' },
-        { header: 'Waktu', dataKey: 'Waktu' },
-        { header: 'Nama Pasien', dataKey: 'Nama Pasien' },
-        { header: 'Terapis', dataKey: 'Nama Terapis' },
-        { header: 'Pembayaran', dataKey: 'Status Pembayaran' },
-        { header: 'Pelaksanaan', dataKey: 'Status Pelaksanaan' },
-        { header: 'Kotor (Rp)', dataKey: 'Total Kotor (Rp)' },
-        { header: 'Bersih (Rp)', dataKey: 'Total Bersih (Rp)' }
-      ];
-  
-      exportToPDF({
-        title: `Laporan Transaksi & Keuangan - Filter: ${activeFilter}`,
-        fileName: `Laporan_Klinik_${activeFilter}`,
-        data,
-        columns: pdfColumns,
-        orientation: 'landscape'
-      });
-    };
+
+  const handleExportPDF = () => {
+    const data = prepareExportData();
+
+    const pdfColumns = [
+      { header: 'ID Transaksi', dataKey: 'ID Transaksi' },
+      { header: 'Waktu', dataKey: 'Waktu' },
+      { header: 'Nama Pasien', dataKey: 'Nama Pasien' },
+      { header: 'Terapis', dataKey: 'Nama Terapis' },
+      { header: 'Pembayaran', dataKey: 'Status Pembayaran' },
+      { header: 'Pelaksanaan', dataKey: 'Status Pelaksanaan' },
+      { header: 'Kotor (Rp)', dataKey: 'Total Kotor (Rp)' },
+      { header: 'Komisi Didapat (Rp)', dataKey: 'Komisi Didapat (Rp)' }
+    ];
+
+    exportToPDF({
+      title: `Laporan Transaksi & Komisi Terapis - Filter: ${activeFilter}`,
+      fileName: `Laporan_Komisi_Terapis_${activeFilter}`,
+      data,
+      columns: pdfColumns,
+      orientation: 'landscape'
+    });
+  };
 
   // Helper untuk detail waktu / periode berdasarkan filter
   const getPeriodLabel = () => {

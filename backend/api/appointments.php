@@ -73,6 +73,8 @@ try {
             }
 
             // Cek Konsistensi Jenis Layanan (Hanya boleh 1 jenis: Homecare atau Outlet)
+            $hasOutlet = false;
+            $hasHomecare = false;
             $serviceIds = array_column($input['treatments'], 'id_service');
             if (!empty($serviceIds)) {
                 $placeholders = implode(',', array_fill(0, count($serviceIds), '?'));
@@ -85,8 +87,6 @@ try {
                 $stmtCheckType->execute($serviceIds);
                 $kategoriList = $stmtCheckType->fetchAll(PDO::FETCH_COLUMN);
 
-                $hasOutlet = false;
-                $hasHomecare = false;
                 foreach ($kategoriList as $kName) {
                     $kLower = strtolower($kName ?? '');
                     if (strpos($kLower, 'outlet') !== false) $hasOutlet = true;
@@ -103,6 +103,23 @@ try {
                 }
             }
 
+            $alamat_lengkap = trim($input['alamat_lengkap'] ?? '');
+            $link_shareloc = trim($input['link_shareloc'] ?? '');
+            $isOutletOnly = $hasOutlet && !$hasHomecare;
+
+            if (!$isOutletOnly && ($alamat_lengkap === '' || $alamat_lengkap === '-')) {
+                http_response_code(400);
+                echo json_encode([
+                    "status" => 400,
+                    "message" => "Alamat lengkap wajib diisi untuk layanan Homecare."
+                ]);
+                exit();
+            }
+
+            if ($isOutletOnly && $alamat_lengkap === '') {
+                $alamat_lengkap = '-';
+            }
+
             $conn->beginTransaction();
 
             // 1. Simpan Header
@@ -116,8 +133,8 @@ try {
             
             $stmtHeader->execute([
                 $input['id_therapist'], $input['nama_pasien'], $input['usia_saat_ini'], 
-                $input['bb_saat_ini'], $input['jenis_kelamin'], $input['alamat_lengkap'], 
-                $input['link_shareloc'], $input['no_hp_ortu'], $input['keluhan_awal'], 
+                $input['bb_saat_ini'], $input['jenis_kelamin'], $alamat_lengkap, 
+                $link_shareloc, $input['no_hp_ortu'], $input['keluhan_awal'], 
                 $input['waktu_reservasi'], $input['metode_bayar_admin']
             ]);
 
@@ -177,7 +194,7 @@ try {
                 "Berat Badan" => $input['bb_saat_ini'] . " kg",
                 "Jenis Kelamin" => $input['jenis_kelamin'],
                 "No WhatsApp" => $input['no_hp_ortu'],
-                "Alamat" => $input['alamat_lengkap'],
+                "Alamat" => $alamat_lengkap,
                 "Waktu Kunjungan" => $input['waktu_reservasi'],
                 "Terapis" => $terapis ?: "ID " . $input['id_therapist'],
                 "Metode Bayar" => $input['metode_bayar_admin'],

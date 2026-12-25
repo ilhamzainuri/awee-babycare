@@ -122,8 +122,8 @@ export default function TransactionDetail() {
               </div>
               <div>
                 <p className="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-1 flex items-center gap-1"><MapPin className="w-3 h-3" /> Alamat</p>
-                <p className="font-medium text-sm text-on-surface-variant">{data.alamat_lengkap}</p>
-                {data.link_shareloc && (
+                <p className="font-medium text-sm text-on-surface-variant">{data.alamat_lengkap || '-'}</p>
+                {data.link_shareloc && data.link_shareloc !== '-' && (
                   <a href={data.link_shareloc} target="_blank" rel="noreferrer" className="text-primary text-xs font-bold hover:underline mt-1 inline-block">Buka di Maps &rarr;</a>
                 )}
               </div>
