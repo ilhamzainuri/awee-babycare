@@ -31,6 +31,7 @@ const therapistNavItems = [
   { icon: Calendar, label: 'Schedules', path: '/therapist/schedule' },
   { icon: Activity, label: 'Start Service', path: '/therapist/start-service' },
   { icon: ClipboardList, label: 'Submit Report', path: '/therapist/submit-report' },
+  { icon: Wallet, label: 'Komisi', path: '/therapist/commissions' },
   { icon: BarChart3, label: 'Reports', path: '/therapist/TherapistReport' },
   { icon: Settings, label: 'Settings', path: '/therapist/settings' },
 ];

@@ -15,9 +15,11 @@ import Reservation from './pages/Reservation';
 import Settings from './pages/Settings';
 import AdminSchedules from './pages/AdminSchedules';
 import UserAdd from './pages/AddUser';
+import CommissionPayouts from './pages/CommissionPayouts';
 
 // Import Halaman Public
 import Login from './pages/Login';
+import CustomerBooking from './pages/CustomerBooking';
 
 // Import Halaman Therapist
 import TherapistDashboard from './pages/therapist/TherapistDashboard';
@@ -26,6 +28,7 @@ import StartService from './pages/therapist/StartService';
 import SubmitReport from './pages/therapist/SubmitReport';
 import TherapistReport from './pages/therapist/TherapistReport';
 import TherapistSettings from './pages/therapist/TherapistSettings';
+import TherapistCommissions from './pages/therapist/TherapistCommissions';
 
 // ==========================================
 // KOMPONEN PROTECTED ROUTE (PENGAMAN JALUR)
@@ -76,6 +79,7 @@ export default function App() {
             PUBLIC ROUTE (Tanpa Layout/Sidebar)
             ========================================= */}
         <Route path="/login" element={<Login />} />
+        <Route path="/booking" element={<CustomerBooking />} />
 
         {/* ==========================================
             PROTECTED ROUTES KHUSUS THERAPIST / BIDAN
@@ -102,6 +106,8 @@ export default function App() {
                   <Route path="/TherapistReport/:id" element={<TherapistReport />} />
                   <Route path="/TherapistReport" element={<TherapistReport />} />
 
+                  <Route path="/commissions" element={<TherapistCommissions />} />
+
                   {/* TAMBAHAN ROUTE: Halaman Pengaturan (Settings) Terapis */}
                   <Route path="/settings" element={<TherapistSettings />} />
 
@@ -126,6 +132,7 @@ export default function App() {
                   <Route path="/admin-schedule" element={<AdminSchedules />} />
                   <Route path="/master-data" element={<MasterData />} />
                   <Route path="/verify" element={<Verification />} />
+                  <Route path="/commission-payouts" element={<CommissionPayouts />} />
                   <Route path="/reports" element={<Reports />} />
                   <Route path="/audit-log" element={<AuditLog />} />
                   <Route path="/reservation" element={<Reservation />} />

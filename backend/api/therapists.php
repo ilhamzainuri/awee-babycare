@@ -13,6 +13,11 @@ function maskNik($nik) {
     return substr($nik, 0, 4) . str_repeat('*', strlen($nik) - 8) . substr($nik, -4);
 }
 
+function maskRekening($norek) {
+    if (!$norek || strlen($norek) < 6) return $norek;
+    return substr($norek, 0, 3) . str_repeat('*', max(0, strlen($norek) - 6)) . substr($norek, -3);
+}
+
 function buildTherapistProfile($input) {
     return [
         'nik' => trim($input['nik'] ?? ''),
@@ -26,6 +31,9 @@ function buildTherapistProfile($input) {
         'provinsi' => trim($input['provinsi'] ?? ''),
         'agama' => trim($input['agama'] ?? ''),
         'status_perkawinan' => trim($input['status_perkawinan'] ?? ''),
+        'nama_bank' => trim($input['nama_bank'] ?? ''),
+        'nomor_rekening' => preg_replace('/\D/', '', trim($input['nomor_rekening'] ?? '')),
+        'nama_pemilik_rekening' => trim($input['nama_pemilik_rekening'] ?? ''),
     ];
 }
 
@@ -42,6 +50,14 @@ function validateTherapistProfile($profile) {
     }
     foreach (['alamat', 'kelurahan', 'kecamatan', 'kota_kabupaten', 'provinsi'] as $field) {
         if ($profile[$field] === '') return "Data alamat KTP belum lengkap.";
+    }
+    $hasAnyBank = $profile['nama_bank'] !== '' || $profile['nomor_rekening'] !== '' || $profile['nama_pemilik_rekening'] !== '';
+    if ($hasAnyBank) {
+        if ($profile['nama_bank'] === '') return "Nama bank wajib diisi jika mengisi data rekening.";
+        if (!preg_match('/^\d{6,25}$/', $profile['nomor_rekening'])) {
+            return "Nomor rekening harus terdiri dari 6-25 digit angka.";
+        }
+        if ($profile['nama_pemilik_rekening'] === '') return "Nama pemilik rekening wajib diisi.";
     }
     return null;
 }
@@ -84,21 +100,27 @@ try {
             $stmt = $conn->prepare("
                 INSERT INTO therapists
                 (user_id, nik, nama_terapis, no_whatsapp, tempat_lahir, tanggal_lahir, jenis_kelamin,
-                 alamat, kelurahan, kecamatan, kota_kabupaten, provinsi, agama, status_perkawinan, status_aktif)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 alamat, kelurahan, kecamatan, kota_kabupaten, provinsi, agama, status_perkawinan,
+                 nama_bank, nomor_rekening, nama_pemilik_rekening, status_aktif)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
             $stmt->execute([
                 $input['user_id'], $profile['nik'], $input['nama_terapis'], $input['no_whatsapp'],
                 $profile['tempat_lahir'], $profile['tanggal_lahir'], $profile['jenis_kelamin'],
                 $profile['alamat'], $profile['kelurahan'], $profile['kecamatan'],
                 $profile['kota_kabupaten'], $profile['provinsi'], $profile['agama'],
-                $profile['status_perkawinan'], $input['status_aktif']
+                $profile['status_perkawinan'],
+                $profile['nama_bank'] !== '' ? $profile['nama_bank'] : null,
+                $profile['nomor_rekening'] !== '' ? $profile['nomor_rekening'] : null,
+                $profile['nama_pemilik_rekening'] !== '' ? $profile['nama_pemilik_rekening'] : null,
+                $input['status_aktif']
             ]);
 
             $new_record_id = $conn->lastInsertId();
 
             $data_log_baru = array_merge($profile, [
                 "nik" => maskNik($profile['nik']),
+                "nomor_rekening" => maskRekening($profile['nomor_rekening']),
                 "user_id" => (int)$input['user_id'],
                 "nama_terapis" => $input['nama_terapis'],
                 "no_whatsapp" => $input['no_whatsapp'],
@@ -142,11 +164,15 @@ try {
             if ($data_lama && !empty($data_lama['nik'])) {
                 $data_lama['nik'] = maskNik($data_lama['nik']);
             }
+            if ($data_lama && !empty($data_lama['nomor_rekening'])) {
+                $data_lama['nomor_rekening'] = maskRekening($data_lama['nomor_rekening']);
+            }
 
             $stmt = $conn->prepare("
                 UPDATE therapists SET
                     user_id=?, nik=?, nama_terapis=?, no_whatsapp=?, tempat_lahir=?, tanggal_lahir=?, jenis_kelamin=?,
-                    alamat=?, kelurahan=?, kecamatan=?, kota_kabupaten=?, provinsi=?, agama=?, status_perkawinan=?, status_aktif=?
+                    alamat=?, kelurahan=?, kecamatan=?, kota_kabupaten=?, provinsi=?, agama=?, status_perkawinan=?,
+                    nama_bank=?, nomor_rekening=?, nama_pemilik_rekening=?, status_aktif=?
                 WHERE id=?
             ");
             $stmt->execute([
@@ -154,11 +180,16 @@ try {
                 $profile['tempat_lahir'], $profile['tanggal_lahir'], $profile['jenis_kelamin'],
                 $profile['alamat'], $profile['kelurahan'], $profile['kecamatan'],
                 $profile['kota_kabupaten'], $profile['provinsi'], $profile['agama'],
-                $profile['status_perkawinan'], $input['status_aktif'], $id_target
+                $profile['status_perkawinan'],
+                $profile['nama_bank'] !== '' ? $profile['nama_bank'] : null,
+                $profile['nomor_rekening'] !== '' ? $profile['nomor_rekening'] : null,
+                $profile['nama_pemilik_rekening'] !== '' ? $profile['nama_pemilik_rekening'] : null,
+                $input['status_aktif'], $id_target
             ]);
 
             $data_log_baru = array_merge($profile, [
                 "nik" => maskNik($profile['nik']),
+                "nomor_rekening" => maskRekening($profile['nomor_rekening']),
                 "user_id" => (int)$input['user_id'],
                 "nama_terapis" => $input['nama_terapis'],
                 "no_whatsapp" => $input['no_whatsapp'],
@@ -179,6 +210,9 @@ try {
             $data_lama = $old_stmt->fetch(PDO::FETCH_ASSOC);
             if ($data_lama && !empty($data_lama['nik'])) {
                 $data_lama['nik'] = maskNik($data_lama['nik']);
+            }
+            if ($data_lama && !empty($data_lama['nomor_rekening'])) {
+                $data_lama['nomor_rekening'] = maskRekening($data_lama['nomor_rekening']);
             }
 
             $stmt = $conn->prepare("UPDATE therapists SET deleted_at=NOW() WHERE id=?");

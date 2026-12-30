@@ -10,7 +10,8 @@ import {
   Loader2,
   ShieldCheck,
   Phone,
-  IdCard
+  IdCard,
+  Landmark
 } from 'lucide-react';
 
 export default function TherapistSettings() {
@@ -29,6 +30,7 @@ export default function TherapistSettings() {
     nik: '', tempat_lahir: '', tanggal_lahir: '', jenis_kelamin: '',
     alamat: '', kelurahan: '', kecamatan: '', kota_kabupaten: '', provinsi: '',
     agama: '', status_perkawinan: '',
+    nama_bank: '', nomor_rekening: '', nama_pemilik_rekening: '',
   });
   
   const [isFetching, setIsFetching] = useState(true);
@@ -69,6 +71,9 @@ export default function TherapistSettings() {
             provinsi: result.data.provinsi || '',
             agama: result.data.agama || '',
             status_perkawinan: result.data.status_perkawinan || '',
+            nama_bank: result.data.nama_bank || '',
+            nomor_rekening: result.data.nomor_rekening || '',
+            nama_pemilik_rekening: result.data.nama_pemilik_rekening || '',
           });
           
           if (result.data.foto) {
@@ -126,6 +131,9 @@ export default function TherapistSettings() {
       formData.append('provinsi', ktp.provinsi);
       formData.append('agama', ktp.agama);
       formData.append('status_perkawinan', ktp.status_perkawinan);
+      formData.append('nama_bank', ktp.nama_bank);
+      formData.append('nomor_rekening', ktp.nomor_rekening);
+      formData.append('nama_pemilik_rekening', ktp.nama_pemilik_rekening);
 
       const response = await fetch(`${baseUrl}/update_settings.php`, {
         method: 'POST',
@@ -409,6 +417,62 @@ export default function TherapistSettings() {
                   value={ktp.provinsi}
                   onChange={(e) => setKtp({ ...ktp, provinsi: e.target.value })}
                   className="w-full px-4 py-3.5 bg-surface-container-low border border-surface-container focus:border-primary focus:ring-2 focus:ring-primary/20 rounded-2xl outline-none font-medium text-on-surface transition-all"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Bagian Rekening Penerimaan Komisi */}
+          <div className="space-y-5 pt-2 pb-6 border-b border-surface-container">
+            <div>
+              <h3 className="text-sm font-bold text-primary uppercase tracking-wider flex items-center gap-2">
+                <Landmark className="w-4 h-4" /> Rekening Penerimaan Komisi
+              </h3>
+              <p className="text-xs text-on-surface-variant mt-1">
+                Digunakan oleh admin sebagai tujuan transfer pencairan komisi Anda.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest ml-1">Nama Bank</label>
+                <input
+                  type="text"
+                  list="therapist-bank-options"
+                  value={ktp.nama_bank}
+                  onChange={(e) => setKtp({ ...ktp, nama_bank: e.target.value })}
+                  className="w-full px-4 py-3.5 bg-surface-container-low border border-surface-container focus:border-primary focus:ring-2 focus:ring-primary/20 rounded-2xl outline-none font-medium text-on-surface transition-all"
+                  placeholder="BCA / Mandiri / BRI / BNI / BSI"
+                />
+                <datalist id="therapist-bank-options">
+                  <option value="BCA" />
+                  <option value="Mandiri" />
+                  <option value="BRI" />
+                  <option value="BNI" />
+                  <option value="BSI" />
+                  <option value="CIMB Niaga" />
+                  <option value="SeaBank" />
+                </datalist>
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest ml-1">Nomor Rekening</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={25}
+                  value={ktp.nomor_rekening}
+                  onChange={(e) => setKtp({ ...ktp, nomor_rekening: e.target.value.replace(/\D/g, '') })}
+                  className="w-full px-4 py-3.5 bg-surface-container-low border border-surface-container focus:border-primary focus:ring-2 focus:ring-primary/20 rounded-2xl outline-none font-medium text-on-surface transition-all"
+                  placeholder="Hanya angka (6-25 digit)"
+                />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest ml-1">Nama Pemilik Rekening</label>
+                <input
+                  type="text"
+                  value={ktp.nama_pemilik_rekening}
+                  onChange={(e) => setKtp({ ...ktp, nama_pemilik_rekening: e.target.value })}
+                  className="w-full px-4 py-3.5 bg-surface-container-low border border-surface-container focus:border-primary focus:ring-2 focus:ring-primary/20 rounded-2xl outline-none font-medium text-on-surface transition-all"
+                  placeholder="Sesuai buku tabungan / e-banking"
                 />
               </div>
             </div>

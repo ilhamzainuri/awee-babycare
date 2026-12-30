@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   User,
@@ -246,6 +246,16 @@ export default function Login() {
             )}
           </button>
         </form>
+
+        <div className="mt-6 pt-5 border-t border-surface-container text-center">
+          <p className="text-xs text-on-surface-variant mb-2">Pasien / Orang Tua ingin booking sendiri?</p>
+          <Link
+            to="/booking"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-primary-container hover:underline"
+          >
+            Buka Form Reservasi Mandiri &rarr;
+          </Link>
+        </div>
       </motion.div>
     </div>
   );

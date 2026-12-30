@@ -28,7 +28,8 @@ try {
     $stmt = $conn->prepare("
         SELECT u.id, u.username, u.foto, u.role, t.nama_terapis, t.no_whatsapp,
                t.nik, t.tempat_lahir, t.tanggal_lahir, t.jenis_kelamin, t.alamat,
-               t.kelurahan, t.kecamatan, t.kota_kabupaten, t.provinsi, t.agama, t.status_perkawinan
+               t.kelurahan, t.kecamatan, t.kota_kabupaten, t.provinsi, t.agama, t.status_perkawinan,
+               t.nama_bank, t.nomor_rekening, t.nama_pemilik_rekening
         FROM users u 
         LEFT JOIN therapists t ON u.id = t.user_id 
         WHERE u.id = ?

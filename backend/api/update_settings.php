@@ -16,6 +16,11 @@ function maskNik($nik) {
     return substr($nik, 0, 4) . str_repeat('*', strlen($nik) - 8) . substr($nik, -4);
 }
 
+function maskRekening($norek) {
+    if (!$norek || strlen($norek) < 6) return $norek;
+    return substr($norek, 0, 3) . str_repeat('*', max(0, strlen($norek) - 6)) . substr($norek, -3);
+}
+
 function validateTherapistProfile($profile) {
     if (!preg_match('/^\d{16}$/', $profile['nik'])) {
         return "NIK harus terdiri dari 16 digit angka.";
@@ -29,6 +34,14 @@ function validateTherapistProfile($profile) {
     }
     foreach (['alamat', 'kelurahan', 'kecamatan', 'kota_kabupaten', 'provinsi'] as $field) {
         if ($profile[$field] === '') return "Data alamat KTP belum lengkap.";
+    }
+    $hasAnyBank = $profile['nama_bank'] !== '' || $profile['nomor_rekening'] !== '' || $profile['nama_pemilik_rekening'] !== '';
+    if ($hasAnyBank) {
+        if ($profile['nama_bank'] === '') return "Nama bank wajib diisi jika mengisi data rekening.";
+        if (!preg_match('/^\d{6,25}$/', $profile['nomor_rekening'])) {
+            return "Nomor rekening harus terdiri dari 6-25 digit angka.";
+        }
+        if ($profile['nama_pemilik_rekening'] === '') return "Nama pemilik rekening wajib diisi.";
     }
     return null;
 }
@@ -77,7 +90,8 @@ try {
     $old_stmt = $conn->prepare("
         SELECT u.username, u.password, u.foto, u.role, t.id AS therapist_id, t.nama_terapis, t.no_whatsapp,
                t.nik, t.tempat_lahir, t.tanggal_lahir, t.jenis_kelamin, t.alamat,
-               t.kelurahan, t.kecamatan, t.kota_kabupaten, t.provinsi, t.agama, t.status_perkawinan
+               t.kelurahan, t.kecamatan, t.kota_kabupaten, t.provinsi, t.agama, t.status_perkawinan,
+               t.nama_bank, t.nomor_rekening, t.nama_pemilik_rekening
         FROM users u 
         LEFT JOIN therapists t ON u.id = t.user_id 
         WHERE u.id = ?
@@ -204,6 +218,9 @@ try {
             'provinsi' => trim($_POST['provinsi'] ?? ''),
             'agama' => trim($_POST['agama'] ?? ''),
             'status_perkawinan' => trim($_POST['status_perkawinan'] ?? ''),
+            'nama_bank' => trim($_POST['nama_bank'] ?? ''),
+            'nomor_rekening' => preg_replace('/\D/', '', trim($_POST['nomor_rekening'] ?? '')),
+            'nama_pemilik_rekening' => trim($_POST['nama_pemilik_rekening'] ?? ''),
         ];
 
         if ($nama_terapis === '' || $no_whatsapp === '') {
@@ -231,7 +248,8 @@ try {
                 nama_terapis = :nama, no_whatsapp = :wa, nik = :nik, tempat_lahir = :tempat,
                 tanggal_lahir = :tgl, jenis_kelamin = :jk, alamat = :alamat, kelurahan = :kel,
                 kecamatan = :kec, kota_kabupaten = :kota, provinsi = :prov, agama = :agama,
-                status_perkawinan = :status
+                status_perkawinan = :status, nama_bank = :bank, nomor_rekening = :norek,
+                nama_pemilik_rekening = :pemilik
             WHERE user_id = :uid
         ");
         $stmt_therapists->execute([
@@ -248,6 +266,9 @@ try {
             ':prov' => $profile['provinsi'],
             ':agama' => $profile['agama'],
             ':status' => $profile['status_perkawinan'],
+            ':bank' => $profile['nama_bank'] !== '' ? $profile['nama_bank'] : null,
+            ':norek' => $profile['nomor_rekening'] !== '' ? $profile['nomor_rekening'] : null,
+            ':pemilik' => $profile['nama_pemilik_rekening'] !== '' ? $profile['nama_pemilik_rekening'] : null,
             ':uid' => $id_target
         ]);
 
@@ -264,11 +285,15 @@ try {
             "kota_kabupaten" => $data_lama['kota_kabupaten'],
             "provinsi" => $data_lama['provinsi'],
             "agama" => $data_lama['agama'],
-            "status_perkawinan" => $data_lama['status_perkawinan']
+            "status_perkawinan" => $data_lama['status_perkawinan'],
+            "nama_bank" => $data_lama['nama_bank'],
+            "nomor_rekening" => maskRekening($data_lama['nomor_rekening']),
+            "nama_pemilik_rekening" => $data_lama['nama_pemilik_rekening']
         ];
 
         $data_baru_therapist_log = array_merge($profile, [
             "nik" => maskNik($profile['nik']),
+            "nomor_rekening" => maskRekening($profile['nomor_rekening']),
             "nama_terapis" => $nama_terapis,
             "no_whatsapp" => $no_whatsapp
         ]);

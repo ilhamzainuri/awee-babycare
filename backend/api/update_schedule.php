@@ -98,6 +98,11 @@ try {
         throw new Exception("Gagal: Waktu pelayanan tidak boleh di masa lalu. Silakan pilih waktu saat ini atau di masa depan.");
     }
 
+    // Validasi jam operasional (08:00 - 16:00 WIB) saat reschedule
+    if ($has_datetime && !isWithinOperatingHours($new_datetime)) {
+        throw new Exception("Gagal: Jam reservasi hanya tersedia pukul 08:00 hingga 16:00 WIB.");
+    }
+
     // 2. Cek Overlap jika status BUKAN 'Dibatalkan'
     // Cek hanya dilakukan jika:
     // a. Tanggal/waktu berubah, ATAU

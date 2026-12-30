@@ -4,7 +4,7 @@ import {
   Baby, Receipt, X, Eye, CalendarDays, ExternalLink, MessageCircle, Clock, ShieldAlert,
   Edit3, Save, Loader2, Ban, AlertTriangle, RotateCcw, CheckCircle2, Lock, AlertOctagon
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, isWithinOperatingHours, OPERATING_HOUR_START, OPERATING_HOUR_END } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 
@@ -191,6 +191,12 @@ export default function AdminSchedules() {
     const selectedDatetime = new Date(`${editForm.date}T${editForm.time}:00`);
     if (selectedDatetime.getTime() < Date.now()) {
       toast.error("Waktu pelayanan tidak boleh di masa lalu. Silakan pilih waktu saat ini atau di masa depan.");
+      return;
+    }
+
+    // Validasi jam operasional (08:00 - 16:00 WIB)
+    if (!isWithinOperatingHours(editForm.time)) {
+      toast.error(`Jam reservasi hanya tersedia pukul ${OPERATING_HOUR_START} hingga ${OPERATING_HOUR_END} WIB.`);
       return;
     }
 
@@ -784,12 +790,15 @@ export default function AdminSchedules() {
                           />
                         </div>
                         <div>
-                          <label className="text-xs font-bold text-on-surface-variant mb-1.5 block">Waktu Baru</label>
+                          <label className="text-xs font-bold text-on-surface-variant mb-1.5 block">
+                            Waktu Baru <span className="text-primary-container font-semibold">({OPERATING_HOUR_START}–{OPERATING_HOUR_END})</span>
+                          </label>
                           <input
                             type="time"
                             value={editForm.time}
                             onChange={(e) => setEditForm({ ...editForm, time: e.target.value })}
-                            min={getTimeMinValue()}
+                            min={getTimeMinValue() && getTimeMinValue()! > OPERATING_HOUR_START ? getTimeMinValue() : OPERATING_HOUR_START}
+                            max={OPERATING_HOUR_END}
                             className="w-full p-2.5 sm:p-3 bg-surface-container-lowest border border-surface-container rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-container transition-all text-xs sm:text-sm"
                           />
                         </div>

@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Baby, UserPlus, Stethoscope, Plus, Trash2, Save, 
-  MapPin, Phone, ChevronDown, Calendar, X, AlertTriangle, CheckCircle2
+  MapPin, Phone, ChevronDown, Calendar, X, AlertTriangle, CheckCircle2, Search, Sparkles
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, isWithinOperatingHours, OPERATING_HOUR_START, OPERATING_HOUR_END } from '@/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 
 const FALLBACK_BASE_URL = 'http://localhost/awee-babycare/backend/api';
@@ -17,6 +17,7 @@ export default function Reservation() {
   // UI States
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
+  const [waLinks, setWaLinks] = useState<{ customer?: string | null; therapist?: string | null } | null>(null);
   const [categoryError, setCategoryError] = useState<string | null>(null);
 
   // Form State
@@ -30,6 +31,74 @@ export default function Reservation() {
   const [treatments, setTreatments] = useState<{ id: number; kategori_id: string; id_service: string }[]>([
     { id: Date.now(), kategori_id: '', id_service: '' }
   ]);
+
+  // Autocomplete / Panggil Nama Pasien (Reservasi Mandiri Customer & Riwayat Pasien)
+  const [lookupQuery, setLookupQuery] = useState('');
+  const [lookupResults, setLookupResults] = useState<any[]>([]);
+  const [showLookupDropdown, setShowLookupDropdown] = useState(false);
+  const [isSearchingLookup, setIsSearchingLookup] = useState(false);
+  const [linkedCustomerBooking, setLinkedCustomerBooking] = useState<{ id: number; kode_booking: string; nama_pasien: string } | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      if (!showLookupDropdown) return;
+      setIsSearchingLookup(true);
+      try {
+        const baseUrl = import.meta.env.VITE_API_BASE_URL || FALLBACK_BASE_URL;
+        const res = await fetch(`${baseUrl}/patient_lookup.php?q=${encodeURIComponent(lookupQuery.trim())}`);
+        const json = await res.json();
+        if (json.status === 200) {
+          setLookupResults(json.data || []);
+        }
+      } catch (err) {
+        console.error('Gagal mencari data pasien', err);
+      } finally {
+        setIsSearchingLookup(false);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [lookupQuery, showLookupDropdown]);
+
+  const applyLookupItem = (item: any) => {
+    setFormData(prev => ({
+      ...prev,
+      nama_pasien: item.nama_pasien || '',
+      usia_saat_ini: item.usia_saat_ini || '',
+      bb_saat_ini: item.bb_saat_ini || '',
+      jenis_kelamin: item.jenis_kelamin || 'Laki-laki',
+      no_hp_ortu: (item.no_hp_ortu || '').replace(/[^0-9]/g, ''),
+      alamat_lengkap: item.alamat_lengkap || '',
+      link_shareloc: item.link_shareloc || '',
+      keluhan_awal: item.keluhan_awal || '',
+      waktu_reservasi: item.waktu_pilihan
+        ? item.waktu_pilihan.replace(' ', 'T').slice(0, 16)
+        : prev.waktu_reservasi,
+    }));
+
+    if (Array.isArray(item.services) && item.services.length > 0) {
+      setTreatments(
+        item.services.map((s: any, idx: number) => ({
+          id: Date.now() + idx,
+          kategori_id: s.kategori_id ? s.kategori_id.toString() : '',
+          id_service: s.id ? s.id.toString() : '',
+        }))
+      );
+      setCategoryError(null);
+    }
+
+    if (item.source === 'customer_booking' && item.customer_reservation_id) {
+      setLinkedCustomerBooking({
+        id: item.customer_reservation_id,
+        kode_booking: item.kode_booking,
+        nama_pasien: item.nama_pasien,
+      });
+    } else {
+      setLinkedCustomerBooking(null);
+    }
+
+    setLookupQuery(item.nama_pasien || '');
+    setShowLookupDropdown(false);
+  };
 
   // Ambil Data Master saat komponen dimuat
   useEffect(() => {
@@ -162,6 +231,16 @@ export default function Reservation() {
       return;
     }
 
+    // Validasi jam operasional (08:00 - 16:00 WIB)
+    if (!isWithinOperatingHours(formData.waktu_reservasi)) {
+      setMessage({
+        type: 'error',
+        text: `Jam reservasi hanya tersedia pukul ${OPERATING_HOUR_START} hingga ${OPERATING_HOUR_END} WIB.`
+      });
+      setIsLoading(false);
+      return;
+    }
+
     // Validasi konsistensi tipe layanan (Outlet vs Homecare)
     const types = treatments.map(t => getCategoryType(t.kategori_id));
     const hasOutlet = types.includes('outlet');
@@ -208,7 +287,8 @@ export default function Reservation() {
       link_shareloc: isOutletService ? trimmedShareloc : trimmedShareloc,
       waktu_reservasi: formattedDate,
       treatments,
-      user_id: userId
+      user_id: userId,
+      customer_reservation_id: linkedCustomerBooking?.id || null,
     };
 
     try {
@@ -223,6 +303,7 @@ export default function Reservation() {
       
       if (result.status === 201) {
         setMessage({ type: 'success', text: result.message });
+        setWaLinks(result.data?.wa_links || null);
         // Reset Form setelah sukses
         setFormData({
           nama_pasien: '', usia_saat_ini: '', bb_saat_ini: '', jenis_kelamin: 'Laki-laki',
@@ -230,6 +311,8 @@ export default function Reservation() {
           id_therapist: '', waktu_reservasi: '', metode_bayar_admin: 'Cash'
         });
         setTreatments([{ id: Date.now(), kategori_id: '', id_service: '' }]);
+        setLinkedCustomerBooking(null);
+        setLookupQuery('');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
         setMessage({ type: 'error', text: result.message });
@@ -249,13 +332,119 @@ export default function Reservation() {
       </div>
 
       {message && (
-        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className={cn("p-4 rounded-2xl border flex items-center gap-3", message.type === 'success' ? "bg-tertiary-container/20 text-tertiary border-tertiary/20" : "bg-error-container/20 text-error border-error/20")}>
-          {message.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
-          <span className="font-bold">{message.text}</span>
+        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className={cn("p-4 rounded-2xl border space-y-3", message.type === 'success' ? "bg-tertiary-container/20 text-tertiary border-tertiary/20" : "bg-error-container/20 text-error border-error/20")}>
+          <div className="flex items-center gap-3">
+            {message.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
+            <span className="font-bold">{message.text}</span>
+          </div>
+          {message.type === 'success' && (waLinks?.customer || waLinks?.therapist) && (
+            <div className="flex flex-wrap gap-2 pl-8">
+              {waLinks.customer && (
+                <a href={waLinks.customer} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#25D366] text-white text-xs font-bold hover:brightness-95">
+                  <Phone className="w-3.5 h-3.5" /> Kirim WA Customer
+                </a>
+              )}
+              {waLinks.therapist && (
+                <a href={waLinks.therapist} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:brightness-110">
+                  <Phone className="w-3.5 h-3.5" /> Kirim WA Terapis
+                </a>
+              )}
+            </div>
+          )}
         </motion.div>
       )}
 
       <form className="space-y-6" onSubmit={handleSubmit}>
+        {/* Autocomplete / Panggil Nama Pasien dari Reservasi Mandiri atau Riwayat */}
+        <motion.section className="bg-surface-container-lowest p-5 md:p-6 rounded-[2rem] shadow-md border border-primary-container/25 space-y-3 relative z-20">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <label className="text-xs font-extrabold text-primary-container uppercase tracking-wider flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4" /> Panggil Reservasi Mandiri / Pasien Lama
+            </label>
+            {linkedCustomerBooking && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-tertiary-container/20 text-tertiary text-[11px] font-bold">
+                Terhubung: {linkedCustomerBooking.kode_booking}
+                <button
+                  type="button"
+                  onClick={() => setLinkedCustomerBooking(null)}
+                  className="hover:text-error"
+                  title="Lepas tautan"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </span>
+            )}
+          </div>
+          <div className="relative">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-outline pointer-events-none" />
+            <input
+              type="text"
+              value={lookupQuery}
+              onFocus={() => setShowLookupDropdown(true)}
+              onChange={(e) => {
+                setLookupQuery(e.target.value);
+                setShowLookupDropdown(true);
+              }}
+              placeholder="Ketik nama pasien, no. WA, atau kode booking (REQ-...) untuk isi otomatis"
+              className="w-full pl-11 pr-10 py-3.5 bg-surface-container-low border border-surface-container-highest rounded-2xl text-sm font-medium focus:ring-2 focus:ring-primary-container outline-none"
+            />
+            {showLookupDropdown && (
+              <button
+                type="button"
+                onClick={() => setShowLookupDropdown(false)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-on-surface-variant hover:text-error"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+
+            {showLookupDropdown && (
+              <div className="absolute left-0 right-0 mt-2 bg-surface-container-lowest border border-surface-container-high rounded-2xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-surface-container z-30">
+                {isSearchingLookup ? (
+                  <p className="p-4 text-xs font-bold text-on-surface-variant text-center">Mencari data...</p>
+                ) : lookupResults.length === 0 ? (
+                  <p className="p-4 text-xs font-medium text-on-surface-variant text-center">
+                    Belum ada reservasi mandiri atau riwayat pasien yang cocok.
+                  </p>
+                ) : (
+                  lookupResults.map((item, idx) => (
+                    <button
+                      type="button"
+                      key={`${item.source}-${item.customer_reservation_id || item.nama_pasien}-${idx}`}
+                      onClick={() => applyLookupItem(item)}
+                      className="w-full text-left p-3.5 hover:bg-primary-container/5 transition-colors flex items-start justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-sm text-on-surface truncate">{item.nama_pasien}</span>
+                          {item.source === 'customer_booking' ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-tertiary-container/20 text-tertiary uppercase">
+                              Mandiri • {item.kode_booking}
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-container text-on-surface-variant uppercase">
+                              Pasien Lama
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-on-surface-variant mt-0.5 truncate">
+                          {item.no_hp_ortu} • {item.services?.map((s: any) => s.nama_layanan).join(', ') || '-'}
+                        </p>
+                        {item.waktu_pilihan && (
+                          <p className="text-[11px] font-semibold text-primary-container mt-0.5">
+                            Jadwal pilihan: {item.waktu_pilihan.slice(0, 16).replace('T', ' ')} WIB
+                          </p>
+                        )}
+                      </div>
+                      <span className="text-[11px] font-bold text-primary-container shrink-0 mt-1">Pilih</span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        </motion.section>
+
         {/* Patient Info Section (Identitas Pasien) */}
         <motion.section className="bg-surface-container-lowest p-6 md:p-8 rounded-[2.5rem] shadow-xl border border-surface-container-high space-y-8">
           <div className="flex items-center gap-4 border-b border-surface-container pb-4">
@@ -456,7 +645,9 @@ export default function Reservation() {
                 </div>
              </div>
              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-on-surface-variant uppercase px-1">Waktu Pelayanan</label>
+                <label className="text-[10px] font-bold text-on-surface-variant uppercase px-1">
+                  Waktu Pelayanan <span className="text-secondary normal-case font-semibold">({OPERATING_HOUR_START} – {OPERATING_HOUR_END} WIB)</span>
+                </label>
                 <div className="relative">
                    <input required name="waktu_reservasi" value={formData.waktu_reservasi} onChange={handleInputChange} type="datetime-local" min={getMinDatetimeLocal()} className="w-full px-5 py-4 bg-surface-container border border-surface-container-highest rounded-2xl text-base font-medium focus:ring-2 focus:ring-secondary outline-none text-on-surface" />
                 </div>

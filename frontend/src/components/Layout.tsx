@@ -22,7 +22,8 @@ import {
   Calendar1,
   AlertTriangle,
   AlertCircle,
-  Info
+  Info,
+  Wallet
 
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -39,6 +40,7 @@ const navItems = [
   { icon: Calendar1, label: 'Schedules', path: '/admin-schedule' },
   { icon: Database, label: 'Master Data', path: '/master-data' },
   { icon: ShieldCheck, label: 'Verify', path: '/verify' },
+  { icon: Wallet, label: 'Komisi', path: '/commission-payouts' },
   { icon: BarChart3, label: 'Reports', path: '/reports' },
   { icon: User, label: 'Add User', path: '/add-user' },
   { icon: History, label: 'Audit Log', path: '/audit-log' },

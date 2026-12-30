@@ -69,4 +69,12 @@ function getTablePrimaryKey($table) {
     $map = ['kategori' => 'id_kategori'];
     return $map[$table] ?? 'id';
 }
+
+// Validasi jam operasional reservasi (inklusif 08:00 - 16:00 WIB)
+function isWithinOperatingHours($datetimeStr) {
+    $ts = strtotime($datetimeStr);
+    if ($ts === false) return false;
+    $hhmm = date('H:i', $ts);
+    return ($hhmm >= '08:00' && $hhmm <= '16:00');
+}
 ?>

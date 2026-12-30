@@ -63,3 +63,26 @@ export function formatDateRange(startKey: string, endKey: string) {
   const fmt = (d: Date) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
   return `${fmt(start)} – ${fmt(end)} ${end.getFullYear()}`;
 }
+
+export const OPERATING_HOUR_START = '08:00';
+export const OPERATING_HOUR_END = '16:00';
+
+export const RESERVATION_TIME_SLOTS = [
+  '08:00', '08:30', '09:00', '09:30', '10:00', '10:30',
+  '11:00', '11:30', '12:00', '12:30', '13:00', '13:30',
+  '14:00', '14:30', '15:00', '15:30', '16:00',
+];
+
+export function extractTimeHHMM(value?: string): string {
+  if (!value) return '';
+  if (/^\d{2}:\d{2}/.test(value)) return value.slice(0, 5);
+  const normalized = value.includes('T') ? value : value.replace(' ', 'T');
+  const match = normalized.match(/T(\d{2}:\d{2})/);
+  return match ? match[1] : '';
+}
+
+export function isWithinOperatingHours(value?: string): boolean {
+  const hhmm = extractTimeHHMM(value);
+  if (!hhmm) return false;
+  return hhmm >= OPERATING_HOUR_START && hhmm <= OPERATING_HOUR_END;
+}

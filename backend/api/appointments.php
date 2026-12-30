@@ -9,6 +9,7 @@ header("Access-Control-Allow-Headers: Content-Type, Authorization");
 if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') { http_response_code(200); exit(); }
 ini_set('display_errors', 0);
 require_once '../config/koneksi.php';
+require_once '../config/whatsapp.php';
 
 /**
  * FUNGSI BANTUAN: Menghitung total pendapatan bersih (Hanya yang Verified)
@@ -42,6 +43,16 @@ try {
                 echo json_encode([
                     "status" => 400,
                     "message" => "Gagal: Waktu pelayanan tidak boleh di masa lalu. Silakan pilih waktu saat ini atau di masa depan."
+                ]);
+                exit();
+            }
+
+            // Validasi jam operasional (08:00 - 16:00 WIB)
+            if (!isWithinOperatingHours($waktu_reservasi)) {
+                http_response_code(400);
+                echo json_encode([
+                    "status" => 400,
+                    "message" => "Gagal: Jam reservasi hanya tersedia pukul 08:00 hingga 16:00 WIB."
                 ]);
                 exit();
             }
@@ -174,6 +185,17 @@ try {
             $stmtUpdateTotal = $conn->prepare("UPDATE appointments SET total_harga_kunjungan = ?, total_komisi_kunjungan = ? WHERE id = ?");
             $stmtUpdateTotal->execute([$total_harga, $total_komisi, $id_appointment]);
 
+            // 3b. Jika berasal dari reservasi mandiri customer, tandai Dikonfirmasi
+            if (!empty($input['customer_reservation_id'])) {
+                $custResId = (int)$input['customer_reservation_id'];
+                $stmtConfirmCust = $conn->prepare("
+                    UPDATE customer_reservations
+                    SET status = 'Dikonfirmasi', appointment_id = ?
+                    WHERE id = ? AND status = 'Menunggu Konfirmasi'
+                ");
+                $stmtConfirmCust->execute([$id_appointment, $custResId]);
+            }
+
             // 4. Catat Ke Audit Log
             $user_id_log = isset($input['user_id']) ? (int)$input['user_id'] : null;
             $stmtTerapis = $conn->prepare("SELECT nama_terapis FROM therapists WHERE id = ?");
@@ -207,7 +229,54 @@ try {
             $stmtLog->execute([$user_id_log, $id_appointment, json_encode($data_baru_log)]);
 
             $conn->commit();
-            echo json_encode(["status" => 201, "message" => "Reservasi berhasil disimpan!"]);
+
+            // 5. Kirim Notifikasi WhatsApp Otomatis (non-blocking) ke Customer & Terapis
+            $stmtTherapistWa = $conn->prepare("SELECT nama_terapis, no_whatsapp FROM therapists WHERE id = ? LIMIT 1");
+            $stmtTherapistWa->execute([$input['id_therapist']]);
+            $tInfo = $stmtTherapistWa->fetch(PDO::FETCH_ASSOC);
+
+            $jenisLayananWa = ($hasOutlet && !$hasHomecare) ? 'Outlet (Klinik)' : 'Homecare';
+            $waktuLabelWa = date('d M Y, H:i', strtotime($waktu_reservasi)) . ' WIB';
+            $totalLabelWa = 'Rp ' . number_format($total_harga, 0, ',', '.');
+            $lokasiWa = $jenisLayananWa === 'Outlet (Klinik)'
+                ? 'Klinik Awee Babycare'
+                : ($alamat_lengkap . ($link_shareloc && $link_shareloc !== '-' ? "\nMaps: {$link_shareloc}" : ''));
+
+            $msgCust = "Halo {$input['nama_pasien']}, reservasi Anda di *Awee Babycare* telah *dikonfirmasi*!\n"
+                . "No. TRX: *#TRX-{$id_appointment}*\n"
+                . "Bidan/Terapis: " . ($tInfo['nama_terapis'] ?? '-') . "\n"
+                . "Layanan ({$jenisLayananWa}): " . implode(', ', $layanan_list) . "\n"
+                . "Jadwal: {$waktuLabelWa}\n"
+                . "Total Biaya: {$totalLabelWa}\n"
+                . "Metode Bayar: {$input['metode_bayar_admin']}";
+
+            $msgTherapist = "📅 *JADWAL BARU DITUGASKAN*\n"
+                . "No. TRX: *#TRX-{$id_appointment}*\n"
+                . "Pasien: {$input['nama_pasien']}\n"
+                . "No. WA Ortu: {$input['no_hp_ortu']}\n"
+                . "Layanan ({$jenisLayananWa}): " . implode(', ', $layanan_list) . "\n"
+                . "Jadwal: {$waktuLabelWa}\n"
+                . "Lokasi: {$lokasiWa}\n"
+                . "Keluhan: " . ($input['keluhan_awal'] ?: '-');
+
+            $waCust = sendWhatsAppMessage($conn, 'reservation_confirmed', $input['no_hp_ortu'], $msgCust);
+            $waTherapist = sendWhatsAppMessage($conn, 'therapist_new_schedule', $tInfo['no_whatsapp'] ?? '', $msgTherapist);
+
+            echo json_encode([
+                "status" => 201,
+                "message" => "Reservasi berhasil disimpan!",
+                "data" => [
+                    "id" => (int)$id_appointment,
+                    "wa_links" => [
+                        "customer" => $waCust['wa_link'],
+                        "therapist" => $waTherapist['wa_link']
+                    ],
+                    "wa_status" => [
+                        "customer" => $waCust['status'],
+                        "therapist" => $waTherapist['status']
+                    ]
+                ]
+            ]);
         } 
         
         // KONDISI 2: JIKA ADA PARAMETER 'id' DAN BUKAN RESERVASI BARU (ADMIN VERIFIKASI)

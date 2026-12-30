@@ -3,7 +3,7 @@ import {
   Stethoscope, Syringe, Brain, Apple, Plus, History,
   CheckCircle2, XCircle, MoreVertical, Activity, Phone,
   AlertTriangle, X, Edit, Trash2,
-  Hand, Waves, Scissors, Baby, User, IdCard
+  Hand, Waves, Scissors, Baby, User, IdCard, Landmark
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
@@ -52,6 +52,7 @@ export default function MasterData() {
     user_id: '', nama_terapis: '', no_whatsapp: '', status_aktif: '1',
     nik: '', tempat_lahir: '', tanggal_lahir: '', jenis_kelamin: '', alamat: '',
     kelurahan: '', kecamatan: '', kota_kabupaten: '', provinsi: '', agama: '', status_perkawinan: '',
+    nama_bank: '', nomor_rekening: '', nama_pemilik_rekening: '',
     nama_kategori: ''
   });
 
@@ -191,6 +192,9 @@ export default function MasterData() {
         provinsi: data.provinsi || '',
         agama: data.agama || '',
         status_perkawinan: data.status_perkawinan || '',
+        nama_bank: data.nama_bank || '',
+        nomor_rekening: data.nomor_rekening || '',
+        nama_pemilik_rekening: data.nama_pemilik_rekening || '',
         nama_kategori: data.nama_kategori || ''
       });
     } else {
@@ -214,6 +218,9 @@ export default function MasterData() {
         provinsi: '',
         agama: '',
         status_perkawinan: '',
+        nama_bank: '',
+        nomor_rekening: '',
+        nama_pemilik_rekening: '',
         nama_kategori: ''
       });
     }
@@ -227,6 +234,9 @@ export default function MasterData() {
 
   const maskNik = (nik?: string) =>
     !nik || nik.length < 8 ? (nik || 'NIK belum diisi') : `${nik.slice(0, 4)}\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022${nik.slice(-4)}`;
+
+  const maskRekening = (norek?: string) =>
+    !norek || norek.length < 6 ? (norek || '-') : `${norek.slice(0, 3)}${'\u2022'.repeat(Math.max(0, norek.length - 6))}${norek.slice(-3)}`;
 
   return (
     <div className="space-y-8 relative">
@@ -428,6 +438,15 @@ export default function MasterData() {
                       <p className="text-xs text-on-surface-variant flex items-center gap-1 mt-0.5"><IdCard className="w-3 h-3" /> {maskNik(therapist.nik)}</p>
                       {therapist.tanggal_lahir && (
                         <p className="text-[11px] text-on-surface-variant mt-0.5">Lahir: {therapist.tempat_lahir}, {new Date(therapist.tanggal_lahir).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                      )}
+                      {therapist.nomor_rekening ? (
+                        <p className="text-[11px] text-primary font-semibold flex items-center gap-1 mt-1">
+                          <Landmark className="w-3 h-3" /> {therapist.nama_bank || 'Bank'} • {maskRekening(therapist.nomor_rekening)}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-on-surface-variant/70 flex items-center gap-1 mt-1">
+                          <Landmark className="w-3 h-3" /> Rekening belum diisi
+                        </p>
                       )}
                     </div>
                   </div>
@@ -676,6 +695,33 @@ export default function MasterData() {
                       <div>
                         <label className="text-sm font-bold text-on-surface-variant mb-1 block">Provinsi</label>
                         <input required type="text" value={formData.provinsi} onChange={e => setFormData({ ...formData, provinsi: e.target.value })} className="w-full p-3 bg-surface-container-low border border-outline-variant rounded-xl focus:ring-2 focus:ring-primary outline-none" />
+                      </div>
+                      <div className="sm:col-span-2 pt-3 mt-1 border-t border-outline-variant/30">
+                        <h4 className="text-xs font-extrabold text-primary uppercase tracking-wider flex items-center gap-1.5">
+                          <Landmark className="w-4 h-4" /> Data Rekening Bank (Penerimaan Komisi)
+                        </h4>
+                        <p className="text-[10px] text-on-surface-variant mt-0.5">Opsional saat input awal, diperlukan saat pencairan komisi terapis.</p>
+                      </div>
+                      <div>
+                        <label className="text-sm font-bold text-on-surface-variant mb-1 block">Nama Bank</label>
+                        <input type="text" list="bank-options" value={formData.nama_bank} onChange={e => setFormData({ ...formData, nama_bank: e.target.value })} placeholder="BCA / Mandiri / BRI / BNI / BSI" className="w-full p-3 bg-surface-container-low border border-outline-variant rounded-xl focus:ring-2 focus:ring-primary outline-none" />
+                        <datalist id="bank-options">
+                          <option value="BCA" />
+                          <option value="Mandiri" />
+                          <option value="BRI" />
+                          <option value="BNI" />
+                          <option value="BSI" />
+                          <option value="CIMB Niaga" />
+                          <option value="SeaBank" />
+                        </datalist>
+                      </div>
+                      <div>
+                        <label className="text-sm font-bold text-on-surface-variant mb-1 block">Nomor Rekening</label>
+                        <input type="text" inputMode="numeric" maxLength={25} value={formData.nomor_rekening} onChange={e => setFormData({ ...formData, nomor_rekening: e.target.value.replace(/\D/g, '') })} placeholder="Hanya angka (6-25 digit)" className="w-full p-3 bg-surface-container-low border border-outline-variant rounded-xl focus:ring-2 focus:ring-primary outline-none" />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="text-sm font-bold text-on-surface-variant mb-1 block">Nama Pemilik Rekening</label>
+                        <input type="text" value={formData.nama_pemilik_rekening} onChange={e => setFormData({ ...formData, nama_pemilik_rekening: e.target.value })} placeholder="Sesuai buku tabungan / e-banking" className="w-full p-3 bg-surface-container-low border border-outline-variant rounded-xl focus:ring-2 focus:ring-primary outline-none" />
                       </div>
                       <div className="sm:col-span-2">
                         <label className="text-sm font-bold text-on-surface-variant mb-1 block">Status Pekerjaan</label>
